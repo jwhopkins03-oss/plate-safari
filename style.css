@@ -72,3 +72,4 @@ svg.map path.home{stroke:var(--cream);stroke-width:5}
 .podium .step{background:var(--sun);color:var(--night);border-radius:10px 10px 0 0;font:400 28px var(--display);margin-top:6px;display:flex;align-items:center;justify-content:center}
 img.share{width:100%;border-radius:14px;margin-top:12px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.note{text-align:center;font-size:14px;opacity:.75;margin-top:16px}

@@ -70,6 +70,10 @@ for(const b of BADGES)if(!before.includes(b)&&b[3](t))toast(`${b[0]} Badge: ${b[
 if(rank(total(t))!==oldRank)toast('Rank up: '+rank(total(t)))}
 
 /* screens */
+// shown in a phone browser, hidden once opened from the Home Screen
+function installHint(){const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua);
+if(window.top!==window||navigator.standalone||matchMedia('(display-mode:standalone)').matches||!(ios||/Android/.test(ua)))return false;
+return el('div',{class:'box'},el('b',{},'Put it on your Home Screen'),el('p',{},ios?'In Safari, tap Share, then Add to Home Screen.':'In Chrome, open the ⋮ menu, then tap Add to Home screen.'),el('p',{},'Then open it once from the new icon while you have signal.'))}
 function setupScreen(){const P=setup.players;
 return[el('div',{class:'sky'},el('span',{class:'car'},'🚗')),el('h1',{},'Plate Safari'),
 el('div',{class:'box'},el('label',{for:'home'},'Home state'),el('select',{id:'home',onchange:e=>setup.home=e.target.value},STATES.map(s=>el('option',{value:s.c,selected:s.c===setup.home},s.n)))),
@@ -79,6 +83,7 @@ el('input',{id:'p'+i,value:p.name,maxlength:14,placeholder:'Player '+(i+1),'aria
 P.length>1&&el('button',{class:'plain','aria-label':'Remove player',onclick:()=>{P.splice(i,1);render()}},'✕'))),
 P.length<6&&el('div',{class:'row'},el('button',{class:'plain',onclick:()=>{P.push({name:'',face:FACES[P.length]});render()}},'Add player'))),
 el('button',{class:'big',onclick:()=>{db.trip={home:setup.home,started:Date.now(),found:{},players:P.map((p,i)=>({face:p.face,name:p.name.trim()||'Player '+(i+1)}))};tab='plates';save();beep([392,523,659]);render()}},'Start the trip'),
+installHint(),el('p',{class:'note'},'No account needed. Your game stays on this phone.'),
 db.past.length>0&&el('h2',{},'Trophy shelf'),db.past.map(p=>el('div',{class:'box'},`${p.date}: ${p.states} states, ${p.pts} points. 🏆 ${p.winner}`))]}
 
 function dash(t){const s=scores(t),best=Math.max(...s.map(p=>p.pts)),n=count(t);
