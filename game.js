@@ -21,14 +21,20 @@ const BADGES=[
 ['👑','All fifty','The whole map',t=>count(t)>=50]];
 
 let db={trip:null,past:[],sound:true};
-try{db=Object.assign(db,JSON.parse(localStorage.getItem('plateSafari'))||{})}catch(e){}
+// every change is saved twice: localStorage, plus an IndexedDB backup
+function backup(value){return new Promise(done=>{setTimeout(done,1500);try{const open=indexedDB.open('plateSafari',1);
+open.onupgradeneeded=()=>open.result.createObjectStore('s');open.onerror=()=>done();
+open.onsuccess=()=>{const tx=open.result.transaction('s',value===undefined?'readonly':'readwrite'),store=tx.objectStore('s');
+const req=value===undefined?store.get('db'):store.put(value,'db');tx.oncomplete=()=>{open.result.close();done(req.result)};tx.onabort=()=>done()}}catch(e){done()}})}
+let local=null;
+try{local=JSON.parse(localStorage.getItem('plateSafari'))}catch(e){}
+Object.assign(db,local);
 let stored=true;
-const save=()=>{try{localStorage.setItem('plateSafari',JSON.stringify(db))}catch(e){stored=false}};
-save();
+const save=()=>{const json=JSON.stringify(db);try{localStorage.setItem('plateSafari',json);stored=true}catch(e){stored=false}backup(json)};
 navigator.storage?.persist?.().catch(()=>{});
 let tab='plates',query='',missingOnly=false,endArmed=false;
-let setup=db.setup||{home:'OH',players:[{name:'',face:'🦊'},{name:'',face:'🐻'}]};
-db.setup=setup;
+const freshSetup={home:'OH',players:[{name:'',face:'🦊'},{name:'',face:'🐻'}]};
+let setup;
 
 const $=s=>document.querySelector(s);
 function el(tag,props,...kids){const e=tag==='path'||tag==='svg'?document.createElementNS('http://www.w3.org/2000/svg',tag):document.createElement(tag);
@@ -102,7 +108,7 @@ db.past.length>0&&el('h2',{},'Trophy shelf'),db.past.map(p=>el('div',{class:'box
 
 function dash(t){const s=scores(t),best=Math.max(...s.map(p=>p.pts)),n=count(t);
 return[el('div',{class:'dash'},el('div',{class:'top'},el('div',{class:'score'},String(total(t))),el('b',{},rank(total(t)))),
-el('b',{},`${n} of 50 states`),el('div',{class:'road',role:'progressbar','aria-valuenow':n,'aria-valuemax':50},el('span',{style:`left:${6+n/50*88}%`},'🚗'))),
+el('div',{class:'top'},el('b',{},`${n} of 50 states`),el('small',{},stored?'✓ Saved':'⚠ Not saving')),el('div',{class:'road',role:'progressbar','aria-valuenow':n,'aria-valuemax':50},el('span',{style:`left:${6+n/50*88}%`},'🚗'))),
 el('div',{class:'chips'},s.map(p=>el('div',{class:'chip'+(best&&p.pts===best&&s.length>1?' lead':'')},`${p.face} ${p.name} ${p.pts}`)))]}
 const key=()=>el('div',{class:'key'},TIERS.map((t,i)=>el('span',{class:'r'+i},`${t[0]} ${t[1]}`)));
 
@@ -138,5 +144,7 @@ const body={plates:platesTab,map:mapTab,badges:badgeTab,trip:tripTab}[tab](t);
 $('#app').replaceChildren(...[dash(t),body].flat(3).filter(Boolean));
 nav.replaceChildren(...[['plates','🔢','Plates'],['map','🗺️','Map'],['badges','🏅','Badges'],['trip','🏆','Standings']].map(([id,i,l])=>el('button',{'aria-current':tab===id&&'page',onclick:()=>{tab=id;endArmed=false;render();scrollTo(0,0)}},el('span',{},i),l)));
 scrollTo(0,y)}
-render();
+// if the main save is gone, bring back the backup before drawing anything
+(async()=>{if(!local){try{Object.assign(db,JSON.parse(await backup()))}catch(e){}}
+setup=db.setup=db.setup||freshSetup;render()})();
 if('serviceWorker'in navigator&&window.top===window&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});

@@ -1,4 +1,4 @@
-const CACHE='plate-safari-v4';
+const CACHE='plate-safari-v5';
 const FILES=['./','index.html','style.css','map.js','game.js','manifest.webmanifest','icon.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES))));
 // network first, so updates arrive; cache when there is no signal
