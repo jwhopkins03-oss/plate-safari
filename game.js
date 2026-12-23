@@ -31,7 +31,13 @@ try{local=JSON.parse(localStorage.getItem('plateSafari'))}catch(e){}
 Object.assign(db,local);
 let report='';
 let stored=true;
-const save=()=>{const json=JSON.stringify(db);try{localStorage.setItem('plateSafari',json);stored=true}catch(e){stored=false}backup(json)};
+// third copy: the tab's address, which the browser restores even if site data is gone
+let pending=null;
+function fromAddress(){try{const t=location.hash.startsWith('#g=')&&JSON.parse(decodeURIComponent(location.hash.slice(3)));
+return t&&t.found&&BY[t.home]&&Array.isArray(t.players)&&t.players.length?t:null}catch(e){return null}}
+function toAddress(){if(pending||window.top!==window)return;
+try{history.replaceState(null,'',db.trip?'#g='+encodeURIComponent(JSON.stringify(db.trip)):location.pathname+location.search)}catch(e){}}
+const save=()=>{toAddress();const json=JSON.stringify(db);try{localStorage.setItem('plateSafari',json);stored=true}catch(e){stored=false}backup(json)};
 navigator.storage?.persist?.().catch(()=>{});
 let tab='plates',query='',missingOnly=false,endArmed=false;
 const freshSetup={home:'OH',players:[{name:'',face:'🦊'},{name:'',face:'🐻'}]};
@@ -95,6 +101,8 @@ el('ol',{},(ios?['Tap the Share button (a square with an arrow). If you don\'t s
 el('p',{},'A game started here in the browser may not show up in the icon, so switch before you play.'))}
 function setupScreen(){const P=setup.players;
 return[el('div',{class:'sky'},el('span',{class:'car'},'🚗')),el('h1',{},'Plate Safari'),
+pending&&el('div',{class:'box'},el('b',{},`Your game is still here: ${count(pending)} of 50 states`),
+el('button',{class:'big',onclick:()=>{db.trip=pending;pending=null;tab='plates';save();render()}},'Resume game')),
 installHint(),
 !stored&&el('div',{class:'box warn'},'This browser is not saving games. Turn off Private Browsing, or open the link in Safari or Chrome.'),
 el('div',{class:'box'},el('label',{for:'home'},'Home state'),el('select',{id:'home',onchange:e=>{setup.home=e.target.value;save()}},STATES.map(s=>el('option',{value:s.c,selected:s.c===setup.home},s.n)))),
@@ -103,7 +111,7 @@ el('button',{class:'face','aria-label':'Change animal',onclick:()=>{p.face=FACES
 el('input',{id:'p'+i,value:p.name,maxlength:14,placeholder:'Player '+(i+1),'aria-label':'Name of player '+(i+1),oninput:e=>{p.name=e.target.value;save()}}),
 P.length>1&&el('button',{class:'plain','aria-label':'Remove player',onclick:()=>{P.splice(i,1);render()}},'✕'))),
 P.length<6&&el('div',{class:'row'},el('button',{class:'plain',onclick:()=>{P.push({name:'',face:FACES[P.length]});render()}},'Add player'))),
-el('button',{class:'big',onclick:()=>{db.trip={home:setup.home,started:Date.now(),found:{},players:P.map((p,i)=>({face:p.face,name:p.name.trim()||'Player '+(i+1)}))};tab='plates';save();beep([392,523,659]);render()}},'Start the trip'),
+el('button',{class:'big',onclick:()=>{pending=null;db.trip={home:setup.home,started:Date.now(),found:{},players:P.map((p,i)=>({face:p.face,name:p.name.trim()||'Player '+(i+1)}))};tab='plates';save();beep([392,523,659]);render()}},'Start the trip'),
 el('p',{class:'note'},report),
 el('p',{class:'note'},'No account needed. Your game stays on this phone.'),
 db.past.length>0&&el('h2',{},'Trophy shelf'),db.past.map(p=>el('div',{class:'box'},`${p.date}: ${p.states} states, ${p.pts} points. 🏆 ${p.winner}`))]}
@@ -149,8 +157,9 @@ scrollTo(0,y)}
 // if the main save is gone, bring back the backup before drawing anything
 (async()=>{let copy=null;try{copy=JSON.parse(await backup())}catch(e){}
 if(!local&&copy)Object.assign(db,copy);
+if(!db.trip)pending=fromAddress();
 db.since=db.since||new Date().toLocaleString();
 const icon=navigator.standalone||matchMedia('(display-mode:standalone)').matches,ios=navigator.userAgent.match(/OS (\d+_\d+)/);
-report=`Version 6 · opened from ${icon?'Home Screen icon':'browser'} · ${ios?'iOS '+ios[1].replace('_','.'):'not iPhone'} · main save ${local?'found':'missing'} · backup ${copy?'found':'missing'} · saving since ${db.since}`;
+report=`Version 7 · opened from ${icon?'Home Screen icon':'browser'} · ${ios?'iOS '+ios[1].replace('_','.'):'not iPhone'} · main save ${local?'found':'missing'} · backup ${copy?'found':'missing'} · saving since ${db.since}`;
 setup=db.setup=db.setup||freshSetup;render()})();
 if('serviceWorker'in navigator&&window.top===window&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
