@@ -29,6 +29,7 @@ const req=value===undefined?store.get('db'):store.put(value,'db');tx.oncomplete=
 let local=null;
 try{local=JSON.parse(localStorage.getItem('plateSafari'))}catch(e){}
 Object.assign(db,local);
+let report='';
 let stored=true;
 const save=()=>{const json=JSON.stringify(db);try{localStorage.setItem('plateSafari',json);stored=true}catch(e){stored=false}backup(json)};
 navigator.storage?.persist?.().catch(()=>{});
@@ -103,6 +104,7 @@ el('input',{id:'p'+i,value:p.name,maxlength:14,placeholder:'Player '+(i+1),'aria
 P.length>1&&el('button',{class:'plain','aria-label':'Remove player',onclick:()=>{P.splice(i,1);render()}},'✕'))),
 P.length<6&&el('div',{class:'row'},el('button',{class:'plain',onclick:()=>{P.push({name:'',face:FACES[P.length]});render()}},'Add player'))),
 el('button',{class:'big',onclick:()=>{db.trip={home:setup.home,started:Date.now(),found:{},players:P.map((p,i)=>({face:p.face,name:p.name.trim()||'Player '+(i+1)}))};tab='plates';save();beep([392,523,659]);render()}},'Start the trip'),
+el('p',{class:'note'},report),
 el('p',{class:'note'},'No account needed. Your game stays on this phone.'),
 db.past.length>0&&el('h2',{},'Trophy shelf'),db.past.map(p=>el('div',{class:'box'},`${p.date}: ${p.states} states, ${p.pts} points. 🏆 ${p.winner}`))]}
 
@@ -145,6 +147,10 @@ $('#app').replaceChildren(...[dash(t),body].flat(3).filter(Boolean));
 nav.replaceChildren(...[['plates','🔢','Plates'],['map','🗺️','Map'],['badges','🏅','Badges'],['trip','🏆','Standings']].map(([id,i,l])=>el('button',{'aria-current':tab===id&&'page',onclick:()=>{tab=id;endArmed=false;render();scrollTo(0,0)}},el('span',{},i),l)));
 scrollTo(0,y)}
 // if the main save is gone, bring back the backup before drawing anything
-(async()=>{if(!local){try{Object.assign(db,JSON.parse(await backup()))}catch(e){}}
+(async()=>{let copy=null;try{copy=JSON.parse(await backup())}catch(e){}
+if(!local&&copy)Object.assign(db,copy);
+db.since=db.since||new Date().toLocaleString();
+const icon=navigator.standalone||matchMedia('(display-mode:standalone)').matches,ios=navigator.userAgent.match(/OS (\d+_\d+)/);
+report=`Version 6 · opened from ${icon?'Home Screen icon':'browser'} · ${ios?'iOS '+ios[1].replace('_','.'):'not iPhone'} · main save ${local?'found':'missing'} · backup ${copy?'found':'missing'} · saving since ${db.since}`;
 setup=db.setup=db.setup||freshSetup;render()})();
 if('serviceWorker'in navigator&&window.top===window&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
