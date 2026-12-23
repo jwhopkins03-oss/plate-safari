@@ -22,9 +22,13 @@ const BADGES=[
 
 let db={trip:null,past:[],sound:true};
 try{db=Object.assign(db,JSON.parse(localStorage.getItem('plateSafari'))||{})}catch(e){}
-const save=()=>{try{localStorage.setItem('plateSafari',JSON.stringify(db))}catch(e){}};
+let stored=true;
+const save=()=>{try{localStorage.setItem('plateSafari',JSON.stringify(db))}catch(e){stored=false}};
+save();
+navigator.storage?.persist?.().catch(()=>{});
 let tab='plates',query='',missingOnly=false,endArmed=false;
-let setup={home:'OH',players:[{name:'',face:'🦊'},{name:'',face:'🐻'}]};
+let setup=db.setup||{home:'OH',players:[{name:'',face:'🦊'},{name:'',face:'🐻'}]};
+db.setup=setup;
 
 const $=s=>document.querySelector(s);
 function el(tag,props,...kids){const e=tag==='path'||tag==='svg'?document.createElementNS('http://www.w3.org/2000/svg',tag):document.createElement(tag);
@@ -71,19 +75,29 @@ if(rank(total(t))!==oldRank)toast('Rank up: '+rank(total(t)))}
 
 /* screens */
 // shown in a phone browser, hidden once opened from the Home Screen
+const LINK='https://jwhopkins03-oss.github.io/plate-safari/';
 function installHint(){const ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua);
 if(window.top!==window||navigator.standalone||matchMedia('(display-mode:standalone)').matches||!(ios||/Android/.test(ua)))return false;
-return el('div',{class:'box'},el('b',{},'Put it on your Home Screen'),el('p',{},ios?'In Safari, tap Share, then Add to Home Screen.':'In Chrome, open the ⋮ menu, then tap Add to Home screen.'),el('p',{},'Then open it once from the new icon while you have signal.'))}
+// browsers built into other apps cannot install, and may not keep the game
+if(/FBAN|FBAV|Instagram|Snapchat|TikTok|musical_ly|Line\/|GSA\/|; wv\)/.test(ua)||(ios&&!/Safari\//.test(ua)))return el('div',{class:'box warn'},
+el('b',{},`First, open this in ${ios?'Safari':'Chrome'}`),el('p',{},`You're inside another app's browser. It can't add the game to your Home Screen and may lose your progress. Copy the link, open ${ios?'Safari':'Chrome'} and paste it there.`),
+el('button',{class:'plain',onclick:()=>{const no=()=>toast('Press and hold the link below to copy it');navigator.clipboard?navigator.clipboard.writeText(LINK).then(()=>toast('Link copied'),no):no()}},'Copy link'),el('p',{class:'link'},LINK));
+return el('div',{class:'box'},el('b',{},'Before you start: add it to your Home Screen'),
+el('ol',{},(ios?['Tap the Share button (a square with an arrow). If you don\'t see it, tap ••• next to the web address, then Share.','Scroll down and tap Add to Home Screen. You may need to tap View More first.','Tap Add, then play from the new icon.']
+:['Tap the ⋮ menu.','Tap Add to Home screen.','Play from the new icon.']).map(t=>el('li',{},t))),
+el('p',{},'A game started here in the browser may not show up in the icon, so switch before you play.'))}
 function setupScreen(){const P=setup.players;
 return[el('div',{class:'sky'},el('span',{class:'car'},'🚗')),el('h1',{},'Plate Safari'),
-el('div',{class:'box'},el('label',{for:'home'},'Home state'),el('select',{id:'home',onchange:e=>setup.home=e.target.value},STATES.map(s=>el('option',{value:s.c,selected:s.c===setup.home},s.n)))),
+installHint(),
+!stored&&el('div',{class:'box warn'},'This browser is not saving games. Turn off Private Browsing, or open the link in Safari or Chrome.'),
+el('div',{class:'box'},el('label',{for:'home'},'Home state'),el('select',{id:'home',onchange:e=>{setup.home=e.target.value;save()}},STATES.map(s=>el('option',{value:s.c,selected:s.c===setup.home},s.n)))),
 el('div',{class:'box'},el('label',{},"Who's in the car?"),P.map((p,i)=>el('div',{class:'row'},
 el('button',{class:'face','aria-label':'Change animal',onclick:()=>{p.face=FACES[(FACES.indexOf(p.face)+1)%FACES.length];render()}},p.face),
-el('input',{id:'p'+i,value:p.name,maxlength:14,placeholder:'Player '+(i+1),'aria-label':'Name of player '+(i+1),oninput:e=>p.name=e.target.value}),
+el('input',{id:'p'+i,value:p.name,maxlength:14,placeholder:'Player '+(i+1),'aria-label':'Name of player '+(i+1),oninput:e=>{p.name=e.target.value;save()}}),
 P.length>1&&el('button',{class:'plain','aria-label':'Remove player',onclick:()=>{P.splice(i,1);render()}},'✕'))),
 P.length<6&&el('div',{class:'row'},el('button',{class:'plain',onclick:()=>{P.push({name:'',face:FACES[P.length]});render()}},'Add player'))),
 el('button',{class:'big',onclick:()=>{db.trip={home:setup.home,started:Date.now(),found:{},players:P.map((p,i)=>({face:p.face,name:p.name.trim()||'Player '+(i+1)}))};tab='plates';save();beep([392,523,659]);render()}},'Start the trip'),
-installHint(),el('p',{class:'note'},'No account needed. Your game stays on this phone.'),
+el('p',{class:'note'},'No account needed. Your game stays on this phone.'),
 db.past.length>0&&el('h2',{},'Trophy shelf'),db.past.map(p=>el('div',{class:'box'},`${p.date}: ${p.states} states, ${p.pts} points. 🏆 ${p.winner}`))]}
 
 function dash(t){const s=scores(t),best=Math.max(...s.map(p=>p.pts)),n=count(t);
@@ -118,7 +132,7 @@ scores(t).sort((a,b)=>b.pts-a.pts).forEach((p,i)=>{x.fillStyle=i?'#fff6e0':'#ffc
 const url=c.toDataURL('image/png');
 sheet('',el('h3',{},'Trip postcard'),el('img',{class:'share',src:url,alt:'Trip map and scores'}),el('p',{},'Press and hold the picture to save or share it.'),el('button',{class:'big',onclick:close},'Done'))}
 
-function render(){const t=db.trip,y=scrollY,nav=$('#tabs');nav.hidden=!t;
+function render(){save();const t=db.trip,y=scrollY,nav=$('#tabs');nav.hidden=!t;
 if(!t){$('#app').replaceChildren(...[setupScreen()].flat(3).filter(Boolean));return}
 const body={plates:platesTab,map:mapTab,badges:badgeTab,trip:tripTab}[tab](t);
 $('#app').replaceChildren(...[dash(t),body].flat(3).filter(Boolean));
